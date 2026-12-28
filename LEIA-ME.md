@@ -54,9 +54,15 @@ O Preguiçoso é a única exceção: não usa stop, porque a ideia dele é não 
 
 ## Da temporada à nossa própria IA
 
-1. **Aprender:** ao fim das 8 semanas, ver o que funcionou, em que tipo de mercado e quanto os custos pesaram.
-2. **Criar:** escrever a IA com base nisso.
-3. **Provar:** colocar a IA para disputar uma temporada **nova** contra os 20. Os preços usados para aprender não servem para a prova, porque ela já conheceria as respostas.
+Decidido em 28/12/2026: a IA só entra depois da 1ª temporada, e o ciclo se repete.
+
+1. **Jogar:** os 20 disputam a temporada com regras fixas, sem mudanças no meio.
+2. **Aprender:** ver o que funcionou, em que tipo de mercado, quanto os custos pesaram e o que os piores fizeram de errado. Lucro sozinho não basta: vale quem também passou nos critérios.
+3. **Montar a IA** com base nisso. Ela confere o mercado a cada 5 minutos, e "não fazer nada" é a resposta normal.
+4. **Provar:** nova temporada, com preços novos, da IA contra os originais. Os preços usados para aprender não servem de prova, porque ela já conheceria as respostas.
+5. **Refinar e repetir.** Cada versão nova disputa contra a anterior e contra comprar e segurar o S&P 500. Se não vencer, fica a versão antiga.
+
+Tudo continua com dinheiro fictício.
 
 ## Limites
 
