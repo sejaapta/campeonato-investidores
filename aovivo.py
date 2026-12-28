@@ -90,6 +90,41 @@ def proxima_abertura(agora):
     return abre
 
 
+def fotografar(destino, horas, diarios, pregao, agora, treino=None, recarregar=60):
+    """Calcula o placar deste instante e desenha o painel."""
+    hoje = pregao.dia
+    registro = campeonato.abrir_registro(agora.date(), max(k[0] for k in horas["SPY"] if k[0] < hoje))
+    inicio = min(registro["temporadas"][-1]["inicio"], hoje)
+    if treino is None:
+        completo = Mercado({a: {k: b for k, b in v.items() if k[0] < hoje} for a, v in horas.items()}, diarios)
+        treino = campeonato.atualizar(completo, agora.date(), ao_vivo=True)["temporadas"][1:]
+    mercado = mercado_agora(aparar(horas, inicio, hoje), diarios, pregao, agora)
+    tabela = campeonato.atualizar(mercado, agora.date(), ao_vivo=True, treino=dict(treino[-1]))["temporadas"][0]
+    tabela["ao_vivo"] = quadro(tabela, pregao, agora, recarregar)
+    montar({"temporadas": [tabela] + treino}, destino)
+    return tabela, treino
+
+
+def uma_vez(destino, oficial, sempre=False):
+    """Para a nuvem: atualiza uma vez e termina. Devolve True se o painel mudou.
+
+    Erros aparecem de propósito: a tarefa falha e o GitHub avisa por e-mail.
+    """
+    agora = agora_em_nova_york()
+    if not sempre and (agora.weekday() >= 5 or agora.strftime("%H:%M") < "09:31"):
+        print("Bolsa fechada: nada a fazer.")
+        return False
+    dados.baixar_tudo()
+    pregao = dados.baixar_pregao()
+    agora = agora_em_nova_york()
+    if pregao.dia == agora.strftime("%Y-%m-%d") and pregao.abre < agora < pregao.fecha + timedelta(minutes=15):
+        horas, diarios = dados.carregar()
+        resumir(fotografar(destino, horas, diarios, pregao, agora, recarregar=300)[0])
+    else:
+        oficial(baixar=False)
+    return True
+
+
 def acompanhar(destino, oficial):
     """Fica ligado até você apertar Ctrl+C. oficial() recalcula o placar depois do fechamento."""
     horas = diarios = treino = None
@@ -126,15 +161,7 @@ def acompanhar(destino, oficial):
                 publicar.enviar(destino, agora=True)
                 encerrado = hoje
                 continue
-            registro = campeonato.abrir_registro(agora.date(), max(k[0] for k in horas["SPY"] if k[0] < hoje))
-            inicio = min(registro["temporadas"][-1]["inicio"], hoje)
-            if treino is None:
-                completo = Mercado({a: {k: b for k, b in v.items() if k[0] < hoje} for a, v in horas.items()}, diarios)
-                treino = campeonato.atualizar(completo, agora.date(), ao_vivo=True)["temporadas"][1:]
-            mercado = mercado_agora(aparar(horas, inicio, hoje), diarios, pregao, agora)
-            tabela = campeonato.atualizar(mercado, agora.date(), ao_vivo=True, treino=dict(treino[-1]))["temporadas"][0]
-            tabela["ao_vivo"] = quadro(tabela, pregao, agora, 60)
-            montar({"temporadas": [tabela] + treino}, destino)
+            tabela, treino = fotografar(destino, horas, diarios, pregao, agora, treino)
             resumir(tabela)
             publicar.enviar(destino)
         except KeyboardInterrupt:

@@ -98,15 +98,16 @@ def mostrar(p):
     print("Painel:", SAIDA / "painel.html")
 
 
-def jogar_campeonato():
+def jogar_campeonato(baixar=True):
     import time
     import campeonato
     import dados
     from escritorio import montar
     from mercado import Mercado
 
-    print("Baixando preços...")
-    dados.baixar_tudo()
+    if baixar:
+        print("Baixando preços...")
+        dados.baixar_tudo()
     agora = dados.hora_de_nova_york(time.time())
     horas, diarios = dados.carregar()
     pacote = campeonato.atualizar(Mercado(dados.so_pregoes_encerrados(horas, agora), diarios), agora.date())
@@ -142,6 +143,13 @@ if __name__ == "__main__":
         baixar()
     elif comando == "testar":
         sys.exit(testar())
+    elif comando in ("nuvem", "nuvem-agora"):       # usado pela tarefa automática do GitHub
+        import aovivo
+        SAIDA.mkdir(exist_ok=True)
+        mudou = aovivo.uma_vez(SAIDA / "campeonato.html", jogar_campeonato, sempre=comando == "nuvem-agora")
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as saida:
+                saida.write(f"mudou={'sim' if mudou else 'nao'}\n")
     elif comando in ("aovivo", "ensaio"):
         import webbrowser
         import aovivo
