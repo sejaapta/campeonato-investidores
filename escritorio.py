@@ -109,14 +109,16 @@ dica.textContent=dma(T.dias[i])+"\n"+[...T.investidores.map(p=>[p.nome,p.curva[i
 function tabelas(){const S=T.semanas,l=(p,c="")=>`<tr class="${c}"><td>${p.nome}</td>${S.map(s=>`<td class="${s.campeao===p.nome?"venceu":""}">${s.campeao===p.nome?"★ ":""}${pct(p.semanais[s.indice])}</td>`).join("")}<td><b>${pct(p.retorno)}</b></td></tr>`;
 $("semanas").innerHTML=`<tr><th>Investidor</th>${S.map(s=>`<th>${dm(s.de)}</th>`).join("")}<th>Total</th></tr>`+T.investidores.map(p=>l(p)).join("")+l(T.spy,"indice");
 const K=Object.keys(T.investidores[0].criterios);$("criterios").innerHTML=`<tr><th>Investidor</th>${K.map(k=>`<th style="white-space:normal;min-width:130px">${k}</th>`).join("")}</tr>`+T.investidores.map(p=>`<tr><td>${p.nome}</td>${K.map(k=>p.criterios[k]===null?`<td class="leve">Ainda não</td>`:p.criterios[k]?`<td class="bom">✓ Sim</td>`:`<td class="ruim">✗ Não</td>`).join("")}</tr>`).join("")}
-D.temporadas.forEach((t,i)=>{const b=document.createElement("button");b.className="aba";b.type="button";b.setAttribute("role","tab");b.textContent=t.titulo;b.onclick=()=>abrir(i);$("abas").append(b)});
+D.temporadas.forEach((t,i)=>{const b=document.createElement("button");b.className="aba";b.type="button";b.setAttribute("role","tab");b.textContent=t.titulo;b.onclick=()=>{abrir(i);guardar()};$("abas").append(b)});
 let antes=innerWidth>860;addEventListener("resize",()=>{if((innerWidth>860)!==antes){antes=!antes;if(T.dias.length)grafico()}});
-const guardar=()=>{try{sessionStorage.escolha=JSON.stringify([T.titulo,sel])}catch{}};
+const aoVivo=()=>!!D.temporadas[0].ao_vivo;
+const guardar=()=>{try{sessionStorage.escolha=JSON.stringify([T.titulo,sel,aoVivo()])}catch{}};
 let volta=null;try{volta=JSON.parse(sessionStorage.escolha||"null")}catch{}
+if(volta&&volta[2]!==aoVivo())volta=null; // o pregão abriu ou fechou: mostra o que é mais importante agora
 const qual=volta?D.temporadas.findIndex(t=>t.titulo===volta[0]):-1;abrir(qual>=0?qual:D.temporadas[0].dias.length?0:D.temporadas.length-1);
 if(qual>=0&&T.investidores.some(p=>p.nome===volta[1])){sel=volta[1];desenhar()}
 const web=location.protocol.startsWith("http"),rec=D.temporadas[0].ao_vivo?.recarregar??(web?300:0);
-if(rec)setTimeout(()=>{guardar();web?location.replace(location.pathname+"?t="+Date.now()):location.reload()},rec*1000);
+if(rec)setTimeout(()=>{web?location.replace(location.pathname+"?t="+Date.now()):location.reload()},rec*1000);
 </script></body></html>"""
 
 
