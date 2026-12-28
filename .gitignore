@@ -1,0 +1,6 @@
+# Preços do Yahoo são para uso pessoal: cada um baixa os seus
+dados/
+resultados/
+.pagina/
+__pycache__/
+*.tmp

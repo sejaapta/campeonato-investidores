@@ -1,0 +1,19 @@
+{
+ "temporadas": [
+  {
+   "numero": 1,
+   "inicio": "2026-12-28",
+   "fim": "2027-03-19",
+   "registrada_em": "2026-12-28T02:42:14+00:00",
+   "regras": "0d5a7e425513cb4d",
+   "criterios": [
+    "Terminou no lucro",
+    "Melhor que o SPY no 1º turno",
+    "Melhor que o SPY no 2º turno",
+    "Melhor que 95% dos operadores aleatórios",
+    "Queda máxima menor que 15%"
+   ],
+   "semanas_fechadas": {}
+  }
+ ]
+}
