@@ -1,12 +1,14 @@
-"""Campeonato entre os 8 investidores, com dinheiro fictício e preços que ainda não existiam
+"""Campeonato entre investidores simulados, com dinheiro fictício e preços que ainda não existiam
 quando as regras foram escritas.
 
-Cada temporada tem 12 semanas, divididas em 2 turnos de 6. Todos começam com US$ 25.
+Cada temporada tem 8 semanas, divididas em 2 turnos de 4. Todos começam com US$ 25.
+São 8 porque a fonte gratuita só guarda 60 pregões de preços de 5 minutos.
 Como as regras são fixas, dá para atualizar quando quiser: o programa recupera os dias perdidos.
 """
 
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from statistics import median
@@ -14,11 +16,12 @@ from statistics import median
 import configuracao as cfg
 from analise import maior_queda, retorno
 from motor import simular
-from perfis import INVESTIDORES, REFERENCIAS, Aleatorio, ComprarESegurar
+from perfis import INVESTIDORES, Aleatorio, ComprarESegurar
+from perfis_novatos import NOVATOS
 
 PASTA = Path(__file__).parent
 REGISTRO = PASTA / "campeonato.json"
-SEMANAS = 12
+SEMANAS = 8
 GANHO_MINIMO_DA_SEMANA = 0.001       # 0,1%: ganhar 1 centavo não vale título
 CRITERIOS = ["Terminou no lucro", "Melhor que o SPY no 1º turno", "Melhor que o SPY no 2º turno",
              "Melhor que 95% dos operadores aleatórios", "Queda máxima menor que 15%"]
@@ -27,43 +30,50 @@ ARQUIVOS_DE_REGRAS = ["configuracao.py", "conta.py", "humor.py", "mercado.py", "
 
 # ------------------------------------------------------------ Registro das temporadas
 
-def impressao_digital():
+def impressao_digital(arquivos=ARQUIVOS_DE_REGRAS):
     """Muda se qualquer regra do jogo mudar."""
     resumo = hashlib.sha256()
-    for nome in ARQUIVOS_DE_REGRAS:
+    for nome in arquivos:
         resumo.update((PASTA / nome).read_bytes().replace(b"\r\n", b"\n"))
     return resumo.hexdigest()[:16]
 
 
-def _regras_mudaram(temporada):
-    return temporada["regras"] != impressao_digital() or temporada["criterios"] != CRITERIOS
+def _regras_mudaram(temporada, arquivos=ARQUIVOS_DE_REGRAS):
+    return temporada["regras"] != impressao_digital(arquivos) or temporada["criterios"] != CRITERIOS
 
 
-def proxima_segunda(dia):
-    return dia + timedelta(days=(7 - dia.weekday()) % 7)
+def proximo_dia_util(dia):
+    dia += timedelta(days=1)
+    while dia.weekday() >= 5:
+        dia += timedelta(days=1)
+    return dia
+
+
+def segunda_da_semana(dia):
+    return dia - timedelta(days=dia.weekday())
 
 
 def fim_da_temporada(inicio):
-    return inicio + timedelta(days=SEMANAS * 7 - 3)     # sexta-feira da última semana
+    return segunda_da_semana(inicio) + timedelta(days=SEMANAS * 7 - 3)      # sexta-feira da última semana
 
 
-def abrir_registro(hoje, ultimo_pregao, caminho=REGISTRO):
+def abrir_registro(hoje, ultimo_pregao, caminho=REGISTRO, arquivos=ARQUIVOS_DE_REGRAS):
     """Lê o registro. Cria a próxima temporada quando não há nenhuma em andamento."""
     registro = json.loads(caminho.read_text(encoding="utf-8")) if caminho.exists() else {"temporadas": []}
     temporadas = registro["temporadas"]
     ultima = temporadas[-1] if temporadas else None
-    if ultima and hoje.isoformat() < ultima["inicio"] and _regras_mudaram(ultima):
+    if ultima and hoje.isoformat() < ultima["inicio"] and _regras_mudaram(ultima, arquivos):
         # Ainda não começou, ninguém viu nenhum preço: pode registrar as regras novas.
-        ultima |= {"regras": impressao_digital(), "criterios": CRITERIOS,
+        ultima |= {"regras": impressao_digital(arquivos), "criterios": CRITERIOS,
                    "registrada_em": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         salvar_registro(registro, caminho)
     if not temporadas or ultimo_pregao >= temporadas[-1]["fim"] or hoje.isoformat() > temporadas[-1]["fim"]:
         # Só começa em um dia que ainda não chegou: assim ninguém conhece os preços.
-        inicio = proxima_segunda(hoje + timedelta(days=1))
+        inicio = proximo_dia_util(hoje)
         temporadas.append({
             "numero": len(temporadas) + 1, "inicio": inicio.isoformat(), "fim": fim_da_temporada(inicio).isoformat(),
             "registrada_em": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "regras": impressao_digital(), "criterios": CRITERIOS, "semanas_fechadas": {},
+            "regras": impressao_digital(arquivos), "criterios": CRITERIOS, "semanas_fechadas": {},
         })
         salvar_registro(registro, caminho)
     return registro
@@ -91,11 +101,11 @@ def conferir_semanas_fechadas(temporada, tabela, hoje):
 # ------------------------------------------------------------ Placar
 
 def dividir_em_semanas(dias, inicio):
-    semanas = []
+    semanas, primeira = [], segunda_da_semana(date.fromisoformat(inicio))
     for posicao, dia in enumerate(dias):
-        numero = (date.fromisoformat(dia) - date.fromisoformat(inicio)).days // 7
+        numero = (date.fromisoformat(dia) - primeira).days // 7
         if not semanas or semanas[-1]["numero"] != numero + 1:
-            segunda = date.fromisoformat(inicio) + timedelta(days=7 * numero)
+            segunda = primeira + timedelta(days=7 * numero)
             semanas.append({"indice": len(semanas), "numero": numero + 1, "de": segunda.isoformat(),
                             "ate": (segunda + timedelta(days=4)).isoformat()})
         semanas[-1]["ultimo"] = posicao
@@ -109,7 +119,7 @@ def _semanal(curva, semanas):
 
 
 def _turnos(curva, semanas):
-    """Retorno nas semanas 1 a 6 e 7 a 12. Vazio se o turno ainda não começou."""
+    """Retorno na primeira e na segunda metade. Vazio se o turno ainda não começou."""
     ultimo_do_1 = [s["ultimo"] for s in semanas if s["numero"] <= SEMANAS // 2]
     corte = ultimo_do_1[-1] + 1 if ultimo_do_1 else 0
     primeiro = retorno(curva[:corte]) if corte else None
@@ -130,7 +140,7 @@ def _linha(resultado, classe, semanas):
     }
 
 
-def jogar(mercado, inicio, fim):
+def jogar(mercado, inicio, fim, classes=INVESTIDORES):
     """Roda a temporada até o último pregão disponível e monta o placar."""
     def rodar(perfil):
         return simular(mercado, perfil, com_humor=True, inicio=inicio, fim=fim, encerrar=False)
@@ -139,19 +149,24 @@ def jogar(mercado, inicio, fim):
     base = {"inicio": inicio, "fim": fim, "dias": dias, "semanas_no_total": SEMANAS}
     if not dias:
         return base | {"semanas": [], "sorte": None, "investidores": [
-            {"nome": c.nome, "descricao": c.descricao, "saldo": cfg.CAPITAL_INICIAL, "humor": "normal"} for c in INVESTIDORES]}
+            {"nome": c.nome, "descricao": c.descricao, "saldo": cfg.CAPITAL_INICIAL, "humor": "normal"} for c in classes]}
 
     semanas = dividir_em_semanas(dias, inicio)
-    investidores = [_linha(rodar(c()), c, semanas) for c in INVESTIDORES]
+    investidores = [_linha(rodar(c()), c, semanas) for c in classes]
     spy = _linha(rodar(ComprarESegurar()), ComprarESegurar, semanas)
-    sorteados = [retorno(rodar(Aleatorio(s)).curva) for s in range(cfg.CONTAS_ALEATORIAS)]
+    chave = (inicio, fim)       # as ligas jogam nas mesmas datas: sorteia uma vez só
+    memoria = mercado.__dict__.setdefault("_sorteios", {})
+    if chave not in memoria:
+        memoria[chave] = [retorno(rodar(Aleatorio(s)).curva) for s in range(cfg.CONTAS_ALEATORIAS)]
+    sorteados = memoria[chave]
 
     for s in semanas:
         melhor = max(investidores, key=lambda p: p["semanais"][s["indice"]])
         ganho = melhor["semanais"][s["indice"]]
         s["campeao"] = melhor["nome"] if ganho >= GANHO_MINIMO_DA_SEMANA else None
         s["venceu_spy"] = ganho > spy["semanais"][s["indice"]]
-        if s["campeao"]:
+        acabou = s is not semanas[-1] or dias[-1] >= s["ate"]
+        if s["campeao"] and acabou:
             melhor["titulos"] += 1
     investidores.sort(key=lambda p: -p["retorno"])
     for p in investidores:
@@ -163,10 +178,11 @@ def jogar(mercado, inicio, fim):
             p["melhor_que_sorteio"] >= 95,
             p["maior_queda"] < 0.15,
         ]))
-    grupos = [max(sorteados[i:i + 8]) for i in range(0, len(sorteados) - 7, 8)]
+    n = len(classes)
+    grupos = [max(sorteados[i:i + n]) for i in range(0, len(sorteados) - n + 1, n)]
     return base | {
         "semanas": semanas, "investidores": investidores, "spy": spy,
-        "sorte": {"contas": len(sorteados), "mediana": median(sorteados), "melhor_de_8": median(grupos)},
+        "sorte": {"contas": len(sorteados), "mediana": median(sorteados), "melhor_do_grupo": median(grupos)},
     }
 
 
@@ -191,11 +207,11 @@ def recado(tabela):
     no_lucro = sum(p["retorno"] >= GANHO_MINIMO_DA_SEMANA for p in tabela["investidores"])
     frases.append(f"Dos {len(tabela['investidores'])}, {no_lucro or 'nenhum'} {'estão' if no_lucro > 1 else 'está'} no lucro "
                   f"e {acima or 'nenhum'} {'estão' if acima > 1 else 'está'} melhor que o índice.")
-    sorte = tabela["sorte"]["melhor_de_8"]
+    sorte, quantos = tabela["sorte"]["melhor_do_grupo"], len(tabela["investidores"])
     if lider["retorno"] > sorte:
-        frases.append(f"O melhor entre 8 operadores que só sorteiam costuma chegar a {_pct(sorte)}. O líder passou disso, o que é um bom sinal, mas ainda não é prova.")
+        frases.append(f"O melhor entre {quantos} operadores que só sorteiam costuma chegar a {_pct(sorte)}. O líder passou disso, o que é um bom sinal, mas ainda não é prova.")
     else:
-        frases.append(f"O melhor entre 8 operadores que só sorteiam costuma chegar a {_pct(sorte)}. O líder não passou disso: pode ser só sorte.")
+        frases.append(f"O melhor entre {quantos} operadores que só sorteiam costuma chegar a {_pct(sorte)}. O líder não passou disso: pode ser só sorte.")
     for estado, texto in (("fora", "fora da temporada, por ter caído 20%"), ("descanso", "de descanso, depois de 3 perdas seguidas"),
                           ("alerta", "em alerta, com metade do risco")):
         nomes = [p["nome"] for p in tabela["investidores"] if p["humor"] == estado]
@@ -211,28 +227,64 @@ def _lista(nomes):
 
 # ------------------------------------------------------------ Atualização completa
 
-def atualizar(mercado, hoje, ao_vivo=False, treino=None):
-    """ao_vivo=True mostra o pregão em andamento, sem gravar nada como oficial."""
+def atualizar(mercado, hoje, ao_vivo=False, treino=None, liga=None):
+    """Monta as tabelas de uma liga: temporada atual, antigas e treino.
+
+    ao_vivo=True mostra o pregão em andamento, sem gravar nada como oficial.
+    """
+    liga = liga or VETERANOS
     encerrados = [d for d in mercado.dias if not ao_vivo or d < hoje.isoformat()]
-    registro = abrir_registro(hoje, encerrados[-1])
+    registro = abrir_registro(hoje, encerrados[-1], liga.registro, liga.arquivos)
     atual = registro["temporadas"][-1]
-    tabela = jogar(mercado, atual["inicio"], atual["fim"])
+    tabela = jogar(mercado, atual["inicio"], atual["fim"], liga.investidores)
     mudancas = []
     if tabela["dias"] and not ao_vivo:
         mudancas = conferir_semanas_fechadas(atual, tabela, hoje)
-        salvar_registro(registro)
+        salvar_registro(registro, liga.registro)
 
-    # Pré-temporada: as 12 semanas anteriores à 1ª temporada. São preços passados, só para treino.
+    # Treino: as 8 semanas anteriores à 1ª temporada. São preços passados e não valem título.
     primeira = date.fromisoformat(registro["temporadas"][0]["inicio"])
-    treino = treino or jogar(mercado, (primeira - timedelta(days=SEMANAS * 7)).isoformat(), (primeira - timedelta(days=1)).isoformat())
+    segunda = segunda_da_semana(primeira)
+    treino = treino or jogar(mercado, (segunda - timedelta(days=SEMANAS * 7)).isoformat(),
+                             (primeira - timedelta(days=1)).isoformat(), liga.investidores)
 
-    tabela |= {"titulo": f"Temporada {atual['numero']}", "treino": False, "recado": recado(tabela),
-               "regras_mudaram": _regras_mudaram(atual), "precos_mudaram": mudancas,
+    tabela |= {"titulo": liga.titulo(atual["numero"]), "treino": False, "recado": recado(tabela),
+               "regras_mudaram": _regras_mudaram(atual, liga.arquivos), "precos_mudaram": mudancas,
                "registrada_em": atual["registrada_em"]}
-    treino |= {"titulo": "Pré-temporada", "treino": True, "recado": recado(treino), "regras_mudaram": False, "precos_mudaram": []}
+    treino |= {"titulo": liga.titulo_do_treino, "treino": True, "recado": recado(treino), "regras_mudaram": False, "precos_mudaram": []}
     antigas = []
     for t in registro["temporadas"][:-1]:
-        velha = jogar(mercado, t["inicio"], t["fim"])
-        antigas.append(velha | {"titulo": f"Temporada {t['numero']}", "treino": False, "recado": recado(velha),
-                                "regras_mudaram": _regras_mudaram(t), "precos_mudaram": []})
+        velha = jogar(mercado, t["inicio"], t["fim"], liga.investidores)
+        antigas.append(velha | {"titulo": liga.titulo(t["numero"]), "treino": False, "recado": recado(velha),
+                                "regras_mudaram": _regras_mudaram(t, liga.arquivos), "precos_mudaram": []})
     return {"temporadas": [tabela] + antigas[::-1] + [treino]}
+
+
+def juntar(pacotes):
+    """Temporadas atuais primeiro, depois as antigas e, por fim, os treinos."""
+    return {"temporadas": [p["temporadas"][0] for p in pacotes]
+            + [t for p in pacotes for t in p["temporadas"][1:-1]] + [p["temporadas"][-1] for p in pacotes]}
+
+
+def atualizar_ligas(mercado, hoje):
+    return juntar([atualizar(mercado, hoje, liga=liga) for liga in LIGAS])
+
+
+# ------------------------------------------------------------ Ligas
+
+@dataclass(frozen=True)
+class Liga:
+    nome: str
+    titulo_do_treino: str
+    registro: Path
+    investidores: tuple
+    arquivos: tuple
+
+    def titulo(self, numero):
+        return f"{self.nome} {numero}"
+
+
+VETERANOS = Liga("Temporada", "Pré-temporada", REGISTRO, tuple(INVESTIDORES), tuple(ARQUIVOS_DE_REGRAS))
+LIGA_NOVATOS = Liga("Novatos", "Treino dos novatos", PASTA / "campeonato_novatos.json", tuple(NOVATOS),
+                    (*ARQUIVOS_DE_REGRAS, "perfis_novatos.py"))
+LIGAS = [VETERANOS, LIGA_NOVATOS]

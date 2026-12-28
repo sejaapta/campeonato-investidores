@@ -1,92 +1,68 @@
-# Simulador de investidores
+# Campeonato de investidores
 
-Compara 8 tipos de investidor em ações dos EUA, cada um com **US$ 25 fictícios**. Não tem ligação com corretora, não pede senha nem chave e não consegue enviar ordens.
+20 investidores simulados disputam com ações dos EUA, cada um com **US$ 25 fictícios**. Não há ligação com corretora, senha nem chave, e o programa não consegue enviar ordens.
 
-## O campeonato
+**Painel:** https://sejaapta.github.io/campeonato-investidores/
 
-```
-python rodar.py campeonato
-```
+## Como funciona
 
-Baixa os preços novos, atualiza o placar e gera `resultados/campeonato.html`, o escritório com os 8 investidores.
+- **Duas ligas:** os 8 originais (Temporada) e os 12 novatos (Novatos).
+- **Todos olham o mercado a cada 5 minutos.** A ordem sai na abertura dos 5 minutos seguintes. Ninguém vê o futuro.
+- **A temporada tem 8 semanas.** A primeira vai de 29/12/2026 a 19/02/2027.
+- **As regras são fixas.** Nenhuma IA decide operações, e rodar o campeonato não gasta tokens.
 
-- A temporada tem 12 semanas. A primeira vai de 28/12/2026 a 19/03/2027.
-- **Não precisa rodar todo dia.** Como as regras são fixas, o programa recupera os pregões perdidos. Uma vez por semana, no fim de semana, já basta.
-- O humor só reduz o risco: em alerta, arrisca metade; de descanso, não compra.
-- O arquivo `campeonato.json` guarda a data de início, a impressão digital das regras e as semanas encerradas. Não apague nem edite. Se você mudar uma regra no meio, o painel avisa que a temporada não vale mais.
-- A aba "Pré-temporada" usa preços passados. É só treino.
+A 1ª versão, com decisões de hora em hora, foi cancelada no fim do primeiro dia. Ela está guardada em `campeonato.json` e na marca `versao-por-hora` do Git.
 
-## O pregão ao vivo
+## Na nuvem
 
-```
-python rodar.py aovivo
-```
+Uma tarefa do GitHub (`.github/workflows/campeonato.yml`) roda a cada 10 minutos durante o pregão. O GitHub pode atrasar ou pular execuções. Isso só atrasa a página: a próxima execução recupera tudo o que aconteceu, com os horários e preços certos.
 
-Acompanha a bolsa dos EUA enquanto ela funciona e atualiza `resultados/campeonato.html` a cada 5 minutos. O painel recarrega sozinho.
+Para atualizar na hora, abra a aba **Actions**, escolha **Campeonato** e clique em **Run workflow**.
 
-- Pode ligar a qualquer hora: ele espera o pregão abrir, às 11h30 de Brasília (10h30 no horário de verão dos EUA, a partir de 14/03/2027).
-- Os investidores decidem no fim de cada hora. No meio da hora só acontecem compras e vendas já decididas e o stop.
-- Depois do fechamento, ele calcula o placar oficial e espera o dia seguinte.
-- O computador precisa ficar ligado e sem dormir. Se desligar, nada se perde: o placar recupera os dias que faltaram.
-- Para parar, aperte Ctrl+C.
+## No computador (opcional)
 
-Para ver como funciona fora do horário, `python rodar.py ensaio` repete um pregão recente em cerca de 2 minutos.
-
-## A página no celular
-
-Com o modo ao vivo ligado, o computador envia o painel para a página do projeto no GitHub a cada 10 minutos, e de novo depois do fechamento. A página recarrega sozinha. Ela é pública: não coloque nada pessoal no painel.
-
-## Como usar
-
-Precisa apenas do Python 3.10 ou mais novo. Não há nada para instalar. Dentro desta pasta:
+Precisa do Python 3.10 ou mais novo. Não há nada para instalar.
 
 | Comando | O que faz |
 | --- | --- |
-| `python rodar.py tudo` | Baixa os preços, testa as contas e simula |
-| `python rodar.py baixar` | Só atualiza os preços |
+| `python rodar.py aovivo` | Acompanha o pregão, atualizando a cada 5 minutos |
+| `python rodar.py ensaio` | Repete um pregão recente em velocidade rápida |
+| `python rodar.py campeonato` | Atualiza o placar oficial |
+| `python rodar.py tudo` | Baixa os preços, testa as contas e simula os últimos 60 pregões |
 | `python rodar.py testar` | Só confere se as contas estão certas |
-| `python rodar.py simular` | Só roda os perfis com os preços já baixados |
 
-Os resultados ficam na pasta `resultados`:
+## Regras que valem para todos
 
-- `painel.html`: gráficos e tabelas. Abra no navegador.
-- `diario.csv`: todas as operações, com o motivo de cada uma. Abra no Excel. Valores em centavos de dólar.
-- `resumo.json`: os números usados no painel.
+- O dinheiro de uma venda só pode ser usado no pregão seguinte, como numa conta à vista nos EUA.
+- Cada operação arrisca cerca de 1%. Quem perde 3% no dia não compra mais até o dia seguinte. Quem cai 20% sai da temporada.
+- Há um custo de 0,05% na compra e na venda, mais as taxas da SEC e da FINRA, arredondadas para cima.
+- O humor só reduz o risco: em alerta, arrisca metade; de descanso, não compra.
+
+O Preguiçoso é a única exceção: não usa stop, porque a ideia dele é não mexer.
 
 ## Onde mexer
 
 | Arquivo | Para que serve |
 | --- | --- |
-| `configuracao.py` | Capital, custos, limites de risco e lista de ações. **Comece por aqui** |
-| `perfis.py` | As regras de cada investidor |
-| `conta.py` | O saldo fictício |
-| `motor.py` | Faz o tempo andar e aplica os limites |
-| `mercado.py` | Mostra ao perfil só o que já aconteceu |
-| `dados.py` | Baixa os preços (único arquivo que usa a internet) |
-| `publicar.py` | Envia o painel para a página do celular |
-| `aovivo.py` | Acompanha o pregão em andamento |
-| `humor.py` | Quando o investidor fica em alerta ou descansa |
-| `campeonato.py` e `escritorio.py` | Placar da temporada e desenho do prédio |
-| `sorte.py` e `analise.py` | Separam habilidade de sorte e aplicam os critérios |
+| `configuracao.py` | Capital, custos, limites de risco e lista de ações |
+| `perfis.py` e `perfis_novatos.py` | As regras de cada investidor |
+| `conta.py`, `motor.py`, `mercado.py`, `humor.py` | Saldo, passagem do tempo, preços e humor |
+| `campeonato.py` e `escritorio.py` | Placar e desenho do prédio |
+| `aovivo.py`, `dados.py` e `publicar.py` | Pregão ao vivo, preços e página |
 
-## Regras que valem para todos
+**Mudar uma regra no meio da temporada invalida o resultado**, e o painel avisa. Cada liga tem o próprio registro: mexer em um novato não afeta os originais.
 
-- Decide com a barra que acabou de fechar e executa na abertura da próxima. Não vê o futuro.
-- O dinheiro de uma venda só pode ser usado no pregão seguinte, como numa conta à vista nos EUA.
-- Arrisca cerca de 1% por operação. Perdeu 3% no dia, não compra mais. Caiu 20% do pico, para de vez.
-- Paga 0,05% de piora de preço na compra e na venda, mais as taxas da SEC e da FINRA, arredondadas para cima.
+## Da temporada à nossa própria IA
 
-O Preguiçoso é a única exceção: ele não usa stop, porque a ideia dele é não mexer.
+1. **Aprender:** ao fim das 8 semanas, ver o que funcionou, em que tipo de mercado e quanto os custos pesaram.
+2. **Criar:** escrever a IA com base nisso.
+3. **Provar:** colocar a IA para disputar uma temporada **nova** contra os 20. Os preços usados para aprender não servem para a prova, porque ela já conheceria as respostas.
 
-## O que o simulador ainda não faz
+## Limites
 
-- **A IA ainda não decide.** Os perfis são regras fixas. O Atencioso, por exemplo, usa volume no lugar de notícias e decide a cada hora, porque só há cerca de 60 dias de preços gratuitos de 30 em 30 minutos.
-- Não conta dividendos, a taxa CAT (muito pequena), impostos ou câmbio.
-- Usa empresas que são grandes hoje. Isso deixa os resultados melhores do que seriam na vida real.
-- Os preços vêm de um serviço não oficial do Yahoo, para uso pessoal, e podem ter falhas.
-
-## Cuidado principal
-
-Se você mudar uma regra depois de ver o resultado e testar nos mesmos dados, vai acabar decorando o passado. Mude, anote e confirme em dados novos.
+- Com 20 participantes, algum vai parecer ótimo só por sorte. Por isso há critérios além do lucro.
+- As ações são de empresas grandes hoje, o que melhora os resultados em relação à vida real.
+- Dividendos, impostos, câmbio e a taxa CAT não entram na conta.
+- Os preços vêm do Yahoo, para uso pessoal, e podem ter falhas. Por isso não são publicados aqui.
 
 Projeto educativo. Não é recomendação de investimento.

@@ -5,7 +5,7 @@ import time
 
 MODELO = r"""<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Campeonato dos 8 investidores</title>
+<title>Campeonato dos investidores</title>
 <style>
 :root{color-scheme:light;--ceu:#cfdcf2;--papel:#fff;--tinta:#1c2733;--tinta2:#55626f;--linha:#d5dce4;--predio:#17404b;--laje:#0f2d36;--lampada:#ffd166;--serie:#257de0;--outros:#b9c2cc;--bom:#0b6b3a;--ruim:#a62f2b}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--ceu:#141d33;--papel:#1b2540;--tinta:#eef2f8;--tinta2:#a9b5c6;--linha:#33405f;--predio:#1d4d5a;--laje:#0c262e;--serie:#5aa5f5;--outros:#52607d;--bom:#6fdc9f;--ruim:#ff9e93}}
@@ -17,7 +17,7 @@ p{margin:0 0 10px;max-width:68ch}.leve{color:var(--tinta2)}button{font:inherit;c
 .aviso{background:var(--papel);border-left:6px solid var(--lampada);padding:12px 16px;margin:18px 0 0;max-width:none}.aviso.grave{border-color:var(--ruim)}
 .vivo{display:flex;align-items:center;gap:12px;background:var(--laje);color:#fff;padding:12px 16px;margin:18px 0 0;font-size:17px;flex-wrap:wrap}.vivo i{width:12px;height:12px;border-radius:50%;background:#ff5a4d}.vivo.parado i{background:#9fb0bb}.vivo b{font-family:Bahnschrift,"DIN Alternate",sans-serif;font-weight:600}
 @media (prefers-reduced-motion:no-preference){.vivo:not(.parado) i{animation:pisca 1.6s ease-in-out infinite}@keyframes pisca{50%{opacity:.25}}}
-.fatos{list-style:none;margin:0;padding:0;max-height:460px;overflow-y:auto}.fatos li{display:grid;grid-template-columns:118px 1fr auto;gap:0 14px;padding:9px 0;border-top:1px solid var(--linha)}.fatos time{color:var(--tinta2);font-variant-numeric:tabular-nums}.fatos small{grid-column:2/-1;color:var(--tinta2);font-size:14px}
+.fatos{list-style:none;margin:0;padding:0;max-height:460px;overflow-y:auto}.fatos li{display:grid;grid-template-columns:52px 1fr auto;gap:0 14px;padding:9px 0;border-top:1px solid var(--linha)}.fatos time{color:var(--tinta2);font-variant-numeric:tabular-nums}.fatos small{grid-column:2/-1;color:var(--tinta2);font-size:14px}
 .cena{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:32px;margin-top:26px;align-items:start}
 .predio{background:var(--predio);padding:12px 12px 0;position:relative}.predio:before{content:"";display:block;height:16px;margin:-28px 34% 12px;background:var(--predio)}
 .salas{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.sala{border:0;padding:0;background:none;text-align:left;display:block;width:100%}.sala svg{display:block;width:100%;height:auto}
@@ -33,7 +33,7 @@ td.venceu{background:var(--lampada);color:#1c2733;font-weight:700}tr.indice td{c
 .regras{display:grid;grid-template-columns:1fr 1fr;gap:8px 40px}
 @media (max-width:860px){main{padding:24px 14px 56px}h1{font-size:32px}.cena{grid-template-columns:minmax(0,1fr)}.regras{grid-template-columns:1fr}.predio{padding:8px 8px 0}.predio:before{margin:-24px 34% 8px}.salas{gap:0 8px}.placa{font-size:14px;grid-template-columns:auto 1fr;padding:6px 8px 8px;gap:0 6px}.placa .ret{grid-column:2}.terreo{margin:0 -8px}.ficha,.folha{padding:18px 16px}}
 </style></head><body><main>
-<h1>Campeonato dos 8 investidores</h1><p class="leve" id="sub"></p><div class="abas" role="tablist" id="abas"></div><div id="vivo"></div><div id="avisos"></div>
+<h1>Campeonato dos investidores</h1><p class="leve" id="sub"></p><div class="abas" role="tablist" id="abas"></div><div id="vivo"></div><div id="avisos"></div>
 <div class="cena"><div class="predio"><div class="salas" id="salas"></div><div class="terreo"></div></div><aside class="ficha" id="ficha" aria-live="polite"></aside></div>
 <section id="hoje" hidden><div class="folha"><h2>Hoje no pregão</h2><div id="proximas"></div><ul class="fatos" id="fatos"></ul></div></section>
 <section class="gerente"><h2>Recado do gerente</h2><div id="recado"></div></section>
@@ -42,7 +42,7 @@ td.venceu{background:var(--lampada);color:#1c2733;font-weight:700}tr.indice td{c
 <section id="final"><div class="folha"><h2>Quem merece continuar no teste</h2><p class="leve">Ganhar a temporada não basta: é preciso cumprir os cinco itens. O prêmio é seguir para outra temporada, sempre com dinheiro fictício.</p><div class="rolar"><table id="criterios"></table></div></div></section>
 <section><h2>As regras</h2><div class="regras">
 <p>Todos começam com US$ 25 fictícios. Vence quem tiver mais lucro depois das taxas, não quem acertar mais vezes.</p>
-<p>A temporada tem 12 semanas, em 2 turnos de 6. Os preços são novos: ninguém os conhecia quando as regras foram escritas.</p>
+<p>Todos olham o mercado a cada 5 minutos. A temporada tem 8 semanas, em 2 turnos de 4, com preços que ninguém conhecia quando as regras foram escritas.</p>
 <p>O humor só reduz o risco. Com 2 perdas seguidas ou 5% abaixo do pico, o investidor entra em alerta e arrisca metade. Com 3 perdas seguidas, descansa até o fim do pregão seguinte.</p>
 <p>Quem cai 20% sai da temporada. As regras são fixas e ainda não usam IA para decidir.</p>
 </div><p class="leve" style="margin-top:14px">Projeto educativo, sem dinheiro real e sem ligação com corretora. Não é recomendação de investimento.</p></section>
@@ -57,7 +57,19 @@ const G={ // aparência de cada investidor
 "Disciplinado":{parede:"#bcd9d6",roupa:"#1d7f7a",cabelo:"#15181c",fala:"Só sigo a regra"},
 "Do contra":{parede:"#d3c0e0",roupa:"#6b3fa0",cabelo:"#a3482a",fala:"Caiu? Compro!"},
 "Cético":{parede:"#cfcfcb",roupa:"#4a4f55",cabelo:"#d3b06a",fala:"Duvido"},
-"Ansioso":{parede:"#f0c3d0",roupa:"#d23c77",cabelo:"#3b2417",fala:"E agora? E agora?"}};
+"Ansioso":{parede:"#f0c3d0",roupa:"#d23c77",cabelo:"#3b2417",fala:"E agora? E agora?"},
+"Rompedor":{parede:"#e8c3a0",roupa:"#b5532a",cabelo:"#1f1a17",fala:"Rompeu, entrei!"},
+"Relâmpago":{parede:"#f2df9b",roupa:"#e0a800",cabelo:"#5a3a1e",fala:"Já voltei"},
+"Elástico":{parede:"#c6e0c4",roupa:"#2f8f5b",cabelo:"#8a4b2a",fala:"Vai voltar…"},
+"Madrugador":{parede:"#f3cdb0",roupa:"#e2703a",cabelo:"#2a2a2a",fala:"Bom dia!"},
+"Paciente":{parede:"#c9d3e6",roupa:"#5673a8",cabelo:"#9a9a9a",fala:"Ainda não…"},
+"Coruja":{parede:"#a9b0d6",roupa:"#3b3f7a",cabelo:"#6b5a4a",fala:"Boa noite"},
+"Caça-campeãs":{parede:"#e3cfa5",roupa:"#8a6a14",cabelo:"#3a2416",fala:"Só as melhores"},
+"Tranquilo":{parede:"#c3ddd9",roupa:"#5fa39a",cabelo:"#caa46a",fala:"Sem pressa"},
+"Meteorologista":{parede:"#bcd7ea",roupa:"#2b7bb0",cabelo:"#40302a",fala:"Vai abrir sol?"},
+"Assalariado":{parede:"#d6d2c4",roupa:"#6d6a5c",cabelo:"#26201c",fala:"Caiu o salário!"},
+"Maria vai":{parede:"#ecc6dc",roupa:"#b0408a",cabelo:"#7a3b1c",fala:"Todo mundo comprou"},
+"Conselheiro":{parede:"#d2c8b8",roupa:"#5b4636",cabelo:"#e6e6e6",fala:"Vamos votar"}};
 const HUMOR={normal:"Normal",alerta:"Em alerta: arrisca metade",descanso:"De descanso: não compra",fora:"Fora da temporada"};
 function objetos(n){return{
 "Performance":`<path d="M236 60v-14l8 6 6-10 6 10 8-6v14z" fill="#f4c542"/><rect x="230" y="60" width="40" height="4" fill="#7b4a36"/>`,
@@ -67,6 +79,18 @@ function objetos(n){return{
 "Disciplinado":`<rect x="232" y="24" width="36" height="38" fill="#fff"/><path d="M237 33l3 3 5-6M237 44l3 3 5-6M237 55l3 3 5-6" fill="none" stroke="#1d7f7a" stroke-width="2"/><path d="M249 34h14M249 45h14M249 56h14" stroke="#b9c2cc" stroke-width="2"/>`,
 "Do contra":`<g transform="rotate(180 250 44)"><rect x="231" y="28" width="38" height="32" fill="#fff" stroke="#6b3fa0" stroke-width="2"/><path d="M235 54l9-9 7 5 12-16" fill="none" stroke="#6b3fa0" stroke-width="2.5"/></g>`,
 "Cético":`<text x="250" y="62" text-anchor="middle" font-size="44" font-weight="700" fill="#8d8f8c" font-family="Bahnschrift,sans-serif">?</text>`,
+"Rompedor":`<path d="M232 52h36" stroke="#b5532a" stroke-width="3"/><path d="M236 62l10-6 8 2 10-28" fill="none" stroke="#1c2733" stroke-width="2.5"/>`,
+"Relâmpago":`<path d="M254 24l-14 22h9l-5 18 16-24h-9z" fill="#e0a800"/>`,
+"Elástico":`<path d="M234 30q8 8 0 16t0 16M250 30q8 8 0 16t0 16M266 30q8 8 0 16t0 16" fill="none" stroke="#2f8f5b" stroke-width="3"/>`,
+"Madrugador":`<path d="M232 60a18 18 0 0 1 36 0z" fill="#f4a63a"/><path d="M250 34v-8M233 42l-6-6M267 42l6-6" stroke="#f4a63a" stroke-width="3"/>`,
+"Paciente":`<circle cx="250" cy="44" r="17" fill="#fff" stroke="#5673a8" stroke-width="3"/><path d="M250 33v11l8 5" fill="none" stroke="#1c2733" stroke-width="2.5"/>`,
+"Coruja":`<path d="M258 26a17 17 0 1 0 8 30a14 14 0 0 1-8-30z" fill="#fff3c4"/>`,
+"Caça-campeãs":`<path d="M240 28h20v10q0 12-10 12t-10-12z" fill="#e0a800"/><path d="M250 50v8M242 61h16" stroke="#e0a800" stroke-width="4"/>`,
+"Tranquilo":`<path d="M244 62h12l3-14h-18z" fill="#b5764a"/><path d="M250 48q-14-4-12-18 12 2 12 18 0-16 12-18 2 14-12 18" fill="#3f8a5a"/>`,
+"Meteorologista":`<circle cx="258" cy="36" r="9" fill="#f4c542"/><path d="M234 56a8 8 0 0 1 3-15 11 11 0 0 1 21 3 7 7 0 0 1 1 12z" fill="#fff"/>`,
+"Assalariado":`<rect x="232" y="28" width="36" height="34" fill="#fff"/><rect x="232" y="28" width="36" height="9" fill="#b3363a"/><text x="250" y="57" text-anchor="middle" font-size="17" font-weight="700" fill="#1c2733">30</text>`,
+"Maria vai":`<g fill="#b0408a"><circle cx="238" cy="42" r="5"/><circle cx="250" cy="42" r="5"/><circle cx="262" cy="42" r="5"/><path d="M230 60q8-16 16 0zM242 60q8-16 16 0zM254 60q8-16 16 0z"/></g>`,
+"Conselheiro":`<g fill="none" stroke="#5b4636" stroke-width="2.5"><path d="M250 28v32M240 61h20M234 34h32"/><path d="M234 34l-5 12h10zM266 34l-5 12h10z" fill="#d9c08a"/></g>`,
 "Ansioso":[0,16,32].map(x=>`<path d="M${70+x} 101h10v9q-5 4-10 0z" fill="#fff"/><path d="M${80+x} 103q5 2 0 5" fill="none" stroke="#fff" stroke-width="2"/>`).join("")}[n]||""}
 function pessoa(n,h,g){if(h==="fora")return`<rect x="106" y="84" width="46" height="26" fill="#b98a5a"/><path d="M106 84l8-8h46l-8 8z" fill="#d2a676"/><path d="M129 84v26" stroke="#94683d" stroke-width="3"/>`;
 const dorme=h==="descanso",y=dorme?16:0,olhos=dorme||n==="Preguiçoso"?`<path d="M119 ${66}h8M135 ${66}h8" stroke="#1c2733" stroke-width="2.4" stroke-linecap="round"/>`:n==="Ansioso"?`<circle cx="123" cy="65" r="5" fill="#fff"/><circle cx="139" cy="65" r="5" fill="#fff"/><circle cx="123" cy="65" r="2.2" fill="#1c2733"/><circle cx="139" cy="65" r="2.2" fill="#1c2733"/>`:`<circle cx="123" cy="66" r="2.6" fill="#1c2733"/><circle cx="139" cy="66" r="2.6" fill="#1c2733"/>`;
@@ -83,15 +107,15 @@ let T,sel;const dica=$("dica");
 function abrir(i){T=D.temporadas[i];if(!T.investidores.some(p=>p.nome===sel))sel=T.investidores[0].nome;if(abrir.antes!==i){sel=T.investidores[0].nome;abrir.antes=i}
 const n=T.dias.length;[...$("abas").children].forEach((b,k)=>b.setAttribute("aria-selected",k===i));
 $("sub").textContent=T.treino?`Pré-temporada: ${n} pregões passados, de ${dma(T.dias[0])} a ${dma(T.dias.at(-1))}. Serve de treino e não vale título.`:n?`${T.titulo}: semana ${T.semanas.at(-1).numero} de ${T.semanas_no_total}, com preços até ${dma(T.dias.at(-1))}.`:`${T.titulo}: começa em ${dma(T.inicio)} e vai até ${dma(T.fim)}.`;
-const A=D.temporadas[0],av=[];if(T.treino&&!A.dias.length)av.push(["",`A ${A.titulo.toLowerCase()} começa em ${dma(A.inicio)} e vai até ${dma(A.fim)}. As regras já estão registradas.`]);
+const av=[],vem=D.temporadas.filter(t=>!t.treino&&!t.dias.length);if(T.treino&&vem.length)av.push(["",`${vem.map(t=>t.titulo).join(" e ")}: começa em ${dma(vem[0].inicio)} e vai até ${dma(vem[0].fim)}. As regras já estão registradas.`]);
 if(T.regras_mudaram)av.push(["grave","As regras foram alteradas depois do registro. O resultado desta temporada não vale mais."]);if(T.precos_mudaram.length)av.push(["","A fonte corrigiu preços de semanas já encerradas: "+T.precos_mudaram.join("; ")+"."]);
 $("avisos").replaceChildren(...av.map(([c,t])=>{const p=document.createElement("p");p.className="aviso "+c;p.textContent=t;return p}));
 $("recado").replaceChildren(...T.recado.map(t=>{const p=document.createElement("p");p.textContent=t;return p}));
 for(const s of["corrida","semanal","final"])$(s).hidden=!n;vivo();desenhar();if(n){tabelas()}}
 function vivo(){const v=T.ao_vivo;$("vivo").replaceChildren();$("hoje").hidden=!v;if(!v)return;const a=v.estado==="aberto",d=document.createElement("div");d.className="vivo"+(a?"":" parado");d.append(document.createElement("i"));const b=document.createElement("b"),s=document.createElement("span");
-b.textContent=(T.ensaio?"Ensaio: ":"")+(a?"pregão aberto":"pregão encerrado");s.textContent=(T.ensaio?`Repetição acelerada do dia ${dma(v.dia)}. `:"")+(a?`Preços das ${v.preco_de} de Brasília. Fecha às ${v.fecha}.`:T.ensaio?"":"O placar oficial sai em alguns minutos.");d.append(b,s);$("vivo").append(d);
+b.textContent=(T.ensaio?"Ensaio: ":"")+(a?"pregão aberto":"pregão encerrado");s.textContent=(T.ensaio?`Repetição acelerada do dia ${dma(v.dia)}. `:"")+(a?`Preços das ${v.preco_de} de Brasília. Fecha às ${v.fecha}. A página pode levar alguns minutos para mostrar o que já aconteceu.`:T.ensaio?"":"O placar oficial sai em alguns minutos.");d.append(b,s);$("vivo").append(d);
 if(!T.ensaio)$("sub").textContent=`${T.titulo}: semana ${T.semanas.at(-1).numero} de ${T.semanas_no_total}. Placar parcial, com dinheiro fictício.`;else $("sub").textContent="Dinheiro fictício e preços de um pregão que já aconteceu.";
-const px=T.investidores.flatMap(p=>(p.pendentes||[]).map(o=>`${p.nome} vai ${o.tipo==="compra"?"comprar":"vender"} ${o.ativo}`)),q=document.createElement("p");q.textContent=px.length?`Na próxima abertura de hora: ${px.join("; ")}.`:a?"Nenhuma ordem esperando a próxima hora.":"";$("proximas").replaceChildren(q);
+const px=T.investidores.flatMap(p=>(p.pendentes||[]).map(o=>`${p.nome} vai ${o.tipo==="compra"?"comprar":"vender"} ${o.ativo}`)),q=document.createElement("p");q.textContent=px.length?`Nos próximos 5 minutos: ${px.join("; ")}.`:a?"Nenhuma ordem na fila.":"";$("proximas").replaceChildren(q);
 $("fatos").replaceChildren(...(v.acontecimentos.length?v.acontecimentos.map(e=>{const l=document.createElement("li"),t=document.createElement("time"),x=document.createElement("span"),r=document.createElement("span"),m=document.createElement("small");t.textContent=e.hora;x.textContent=`${e.quem} ${e.tipo} ${e.ativo}`;
 if(e.tipo==="comprou")r.textContent=usd(e.valor);else{r.className=cor(e.lucro);r.textContent=(e.lucro>0?"+":e.lucro<0?"−":"")+usd(Math.abs(e.lucro))}m.textContent=virg(e.motivo);l.append(t,x,r,m);return l}):[Object.assign(document.createElement("li"),{textContent:"Ninguém operou hoje até agora."})]))}
 function desenhar(){const n=T.dias.length;$("salas").replaceChildren(...T.investidores.map((p,i)=>{const b=document.createElement("button");b.className="sala";b.type="button";b.setAttribute("aria-pressed",p.nome===sel);
@@ -115,7 +139,7 @@ const aoVivo=()=>!!D.temporadas[0].ao_vivo;
 const guardar=()=>{try{sessionStorage.escolha=JSON.stringify([T.titulo,sel,aoVivo()])}catch{}};
 let volta=null;try{volta=JSON.parse(sessionStorage.escolha||"null")}catch{}
 if(volta&&volta[2]!==aoVivo())volta=null; // o pregão abriu ou fechou: mostra o que é mais importante agora
-const qual=volta?D.temporadas.findIndex(t=>t.titulo===volta[0]):-1;abrir(qual>=0?qual:D.temporadas[0].dias.length?0:D.temporadas.length-1);
+const qual=volta?D.temporadas.findIndex(t=>t.titulo===volta[0]):-1;abrir(qual>=0?qual:Math.max(0,D.temporadas.findIndex(t=>t.dias.length)));
 if(qual>=0&&T.investidores.some(p=>p.nome===volta[1])){sel=volta[1];desenhar()}
 const web=location.protocol.startsWith("http"),rec=D.temporadas[0].ao_vivo?.recarregar??(web?300:0);
 if(rec)setTimeout(()=>{web?location.replace(location.pathname+"?t="+Date.now()):location.reload()},rec*1000);

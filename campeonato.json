@@ -2,6 +2,23 @@
  "temporadas": [
   {
    "numero": 1,
+   "inicio": "2026-12-29",
+   "fim": "2027-02-19",
+   "registrada_em": "2026-12-28T20:31:31+00:00",
+   "regras": "e2ce4ad5713c2098",
+   "criterios": [
+    "Terminou no lucro",
+    "Melhor que o SPY no 1º turno",
+    "Melhor que o SPY no 2º turno",
+    "Melhor que 95% dos operadores aleatórios",
+    "Queda máxima menor que 15%"
+   ],
+   "semanas_fechadas": {}
+  }
+ ],
+ "canceladas": [
+  {
+   "numero": 1,
    "inicio": "2026-12-28",
    "fim": "2027-03-19",
    "registrada_em": "2026-12-28T02:42:14+00:00",
@@ -13,7 +30,8 @@
     "Melhor que 95% dos operadores aleatórios",
     "Queda máxima menor que 15%"
    ],
-   "semanas_fechadas": {}
+   "semanas_fechadas": {},
+   "motivo": "Todos passaram a decidir a cada 5 minutos, a pedido, no fim do 1º dia. Placar parcial: Ansioso US$ 24,71; os outros 7, US$ 25,00."
   }
  ]
 }

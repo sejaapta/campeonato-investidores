@@ -4,7 +4,7 @@ on:
   schedule:
     # Horários em UTC. Cobre o pregão dos EUA no inverno e no verão;
     # fora do pregão, o programa percebe e termina em segundos.
-    - cron: "7,27,47 13-21 * * 1-5"
+    - cron: "3,13,23,33,43,53 13-21 * * 1-5"
     - cron: "17 22 * * 1-5"
   workflow_dispatch:
 

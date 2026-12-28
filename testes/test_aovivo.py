@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from apoio import mercado_de_brinquedo, parado
 import aovivo
 import campeonato as camp
-from dados import Pregao
+from dados import Pregao, completar
 from mercado import Mercado
 from motor import Compra, Venda, simular
 from test_motor import Roteiro
@@ -18,24 +18,33 @@ def pregao(minutos, preco=100.0, fecha=390):
 
 
 class BarrasDeHoje(unittest.TestCase):
-    def test_junta_5_minutos_em_horas(self):
-        b = pregao(75).em_horas()["XYZ"]
-        self.assertEqual(b[("2026-01-07", "09:30")], (100.0, 113.0, 99.0, 112.0, 120))
-        self.assertEqual(b[("2026-01-07", "10:30")], (112.0, 116.0, 111.0, 115.0, 30))
+    def test_barras_de_5_minutos(self):
+        b = pregao(15).barras()["XYZ"]
+        self.assertEqual(list(b), [("2026-01-07", h) for h in ("09:30", "09:35", "09:40")])
+        self.assertEqual(b[("2026-01-07", "09:35")], (101.0, 103.0, 100.0, 102.0, 10))
+
+    def test_sem_negocio_repete_o_ultimo_preco(self):
+        def linha(minuto, preco):
+            return (ABRE + timedelta(minutes=minuto), preco, preco, preco, preco, 5)
+        b = completar({"A": [linha(0, 10.0), linha(5, 11.0), linha(10, 12.0)], "B": [linha(0, 50.0), linha(10, 52.0)]})
+        self.assertEqual(b["B"][("2026-01-07", "09:35")], (50.0, 50.0, 50.0, 50.0, 0))
+        self.assertEqual(list(b["A"]), list(b["B"]))
 
     def test_pregao_curto_tem_menos_barras(self):
-        self.assertEqual((pregao(5).barras_previstas, pregao(5, fecha=210).barras_previstas), (7, 3))
+        self.assertEqual((pregao(5).barras_previstas, pregao(5, fecha=210).barras_previstas), (78, 42))
 
-    def test_hora_so_fecha_com_folga(self):
-        m = mercado_de_brinquedo({"XYZ": parado(100.0, 2)})
-        horas = {"XYZ": {(d, h): (100.0, 100.0, 100.0, 100.0, 1.0) for d in m.dias for h in m.horarios[d]}}
-        def andamento(minuto, dados_ate=None):
-            agora = ABRE + timedelta(minutes=minuto)
-            return aovivo.mercado_agora(horas, {"XYZ": [("2026-01-06", 100.0)]}, pregao(dados_ate or minuto), agora).em_andamento
-        self.assertEqual(andamento(30), ("2026-01-07", 0))
-        self.assertEqual(andamento(61, 60), ("2026-01-07", 0))
-        self.assertIsNone(andamento(63, 60))
-        self.assertEqual(andamento(65), ("2026-01-07", 1))
+    def test_barra_so_fecha_com_folga(self):
+        horas = {"XYZ": {("2026-01-06", "09:30"): (100.0, 100.0, 100.0, 100.0, 1.0)}}
+        def mercado(minuto):
+            return aovivo.mercado_agora(horas, {"XYZ": [("2026-01-06", 100.0)]}, pregao(minuto), ABRE + timedelta(minutes=minuto))
+        self.assertEqual(mercado(5).em_andamento, ("2026-01-07", 0))        # a barra das 9h30 acabou de terminar
+        m = mercado(10)
+        self.assertEqual((m.em_andamento, m.ultima_barra_do_dia("2026-01-07")), (("2026-01-07", 1), 77))
+
+    def test_depois_do_fechamento_o_dia_esta_completo(self):
+        horas = {"XYZ": {("2026-01-06", "09:30"): (100.0, 100.0, 100.0, 100.0, 1.0)}}
+        m = aovivo.mercado_agora(horas, {"XYZ": [("2026-01-06", 100.0)]}, pregao(390), ABRE + timedelta(minutes=392))
+        self.assertEqual((m.em_andamento, m.ultima_barra_do_dia("2026-01-07")), (None, 77))
 
     def test_relogio_de_brasilia(self):
         self.assertEqual(aovivo.em_brasilia(datetime(2026, 12, 28, 9, 30)).strftime("%H:%M"), "11:30")

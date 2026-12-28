@@ -16,6 +16,7 @@ class Mercado:
     def __init__(self, horas, diarios, previstas=None, em_andamento=None):
         self._previstas = previstas or {}
         self.em_andamento = em_andamento
+        self._acumulado = {}
         self.ativos = list(horas)
         comuns = sorted(set.intersection(*(set(h) for h in horas.values())))
         self.dias = sorted({dia for dia, _ in comuns})
@@ -25,6 +26,27 @@ class Mercado:
         self.barras = {a: {dia: [horas[a][(dia, h)] for h in self.horarios[dia]] for dia in self.dias} for a in self.ativos}
         self._datas = {a: [d for d, _ in diarios[a]] for a in self.ativos}
         self._fechamentos = {a: [f for _, f in diarios[a]] for a in self.ativos}
+
+    def _somas(self, ativo, dia):
+        """Volume e valor negociado acumulados ao longo do dia. Calcula uma vez e guarda."""
+        chave = (ativo, dia)
+        if chave not in self._acumulado:
+            volume, valor, lista = 0.0, 0.0, []
+            for b in self.barras[ativo][dia]:
+                volume += b[VOLUME]
+                valor += (b[MAXIMA] + b[MINIMA] + b[FECHAMENTO]) / 3 * b[VOLUME]
+                lista.append((volume, valor))
+            self._acumulado[chave] = lista
+        return self._acumulado[chave]
+
+    def volume_relativo(self, ativo, i, j):
+        anteriores = [self._somas(ativo, d) for d in self.dias[max(0, i - 10):i]]
+        media = sum(s[min(j, len(s) - 1)][0] for s in anteriores) / len(anteriores) if anteriores else 0
+        return self._somas(ativo, self.dias[i])[j][0] / media if media else 0.0
+
+    def preco_medio(self, ativo, dia, j):
+        volume, valor = self._somas(ativo, dia)[j]
+        return valor / volume if volume else self.barras[ativo][dia][j][FECHAMENTO]
 
     def ultima_barra_do_dia(self, dia):
         return self._previstas.get(dia, len(self.horarios[dia])) - 1
@@ -62,21 +84,13 @@ class Visao:
         ontem = self._mercado.fechamentos_antes(ativo, self.dia, 1)
         return self.preco(ativo) / ontem[0] - 1 if ontem else 0.0
 
-    def volume_relativo(self, ativo, dias=10):
-        """Volume de hoje até agora, comparado com a média no mesmo horário."""
-        anteriores = [self._mercado.barras[ativo][d][: self._j + 1] for d in self._mercado.dias[max(0, self._i - dias): self._i]]
-        if not anteriores:
-            return 0.0
-        media = sum(sum(b[VOLUME] for b in barras) for barras in anteriores) / len(anteriores)
-        return sum(b[VOLUME] for b in self.hoje(ativo)) / media if media else 0.0
+    def volume_relativo(self, ativo):
+        """Volume de hoje até agora, comparado com a média dos 10 dias anteriores no mesmo horário."""
+        return self._mercado.volume_relativo(ativo, self._i, self._j)
 
     def preco_medio_do_dia(self, ativo):
         """Preço médio ponderado pelo volume (os traders chamam de VWAP)."""
-        barras = self.hoje(ativo)
-        volume = sum(b[VOLUME] for b in barras)
-        if not volume:
-            return self.preco(ativo)
-        return sum((b[MAXIMA] + b[MINIMA] + b[FECHAMENTO]) / 3 * b[VOLUME] for b in barras) / volume
+        return self._mercado.preco_medio(ativo, self.dia, self._j)
 
 
 def _semana(dia):

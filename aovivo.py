@@ -1,7 +1,7 @@
 """Acompanha o pregão de verdade enquanto ele acontece, com dinheiro fictício.
 
-As decisões continuam sendo tomadas no fim de cada hora. No meio da hora, só podem
-acontecer a compra ou venda já decidida (na abertura da hora) e o stop.
+Os investidores decidem a cada 5 minutos, quando uma barra de preços se completa.
+A ordem sai na abertura da barra seguinte. No meio dela, só o stop pode agir.
 Depois do fechamento, o placar oficial é recalculado com os preços finais.
 """
 
@@ -15,7 +15,7 @@ from escritorio import montar
 from mercado import Mercado
 
 INTERVALO = 5 * 60              # segundos entre atualizações
-FOLGA = timedelta(minutes=2)    # espera o último preço da hora chegar antes de decidir
+FOLGA = timedelta(minutes=1)    # espera o último preço dos 5 minutos chegar antes de decidir
 
 
 def agora_em_nova_york():
@@ -37,24 +37,23 @@ def aparar(horas, inicio, antes_de):
     return {a: {k: b for k, b in barras.items() if corte <= k[0] < antes_de} for a, barras in horas.items()}
 
 
-def mercado_agora(horas, diarios, pregao, agora):
-    hoje = pregao.em_horas(ate=agora)
-    juntos = {a: {**barras, **hoje[a]} for a, barras in horas.items()}
-    inicios = sorted(set.intersection(*(set(b) for b in hoje.values())))
-    andamento = None
-    if inicios:
-        numero = len(inicios) - 1
-        fim_da_hora = min(pregao.abre + timedelta(hours=numero + 1), pregao.fecha)
-        if agora < fim_da_hora + FOLGA:
-            andamento = (pregao.dia, numero)
-    return Mercado(juntos, diarios, {pregao.dia: pregao.barras_previstas}, andamento)
+def mercado_agora(historico, diarios, pregao, agora):
+    hoje = pregao.barras(ate=agora)
+    juntos = {a: {**barras, **hoje[a]} for a, barras in historico.items()}
+    horarios = sorted(next(iter(hoje.values())))
+    if agora >= pregao.fecha + FOLGA or not horarios:
+        return Mercado(juntos, diarios)                 # o dia já está completo
+    fim_da_barra = datetime.fromisoformat(" ".join(horarios[-1])) + timedelta(minutes=5)
+    andamento = (pregao.dia, len(horarios) - 1) if agora < fim_da_barra + FOLGA else None
+    return Mercado(juntos, diarios, {pregao.dia: max(pregao.barras_previstas, len(horarios) + 1)}, andamento)
 
 
-def acontecimentos(tabela, pregao):
+def acontecimentos(tabela, pregao, horarios):
     """Tudo o que os investidores fizeram hoje, do mais recente para o mais antigo."""
     def hora(barra, quando="abertura"):
-        inicio = pregao.abre + timedelta(hours=barra)
-        return em_brasilia(min(inicio + timedelta(hours=1), pregao.fecha) if quando == "fechamento" else inicio)
+        if quando == "fechamento":
+            return em_brasilia(pregao.fecha)
+        return em_brasilia(datetime.fromisoformat(f"{pregao.dia} {horarios[barra]}"))
 
     lista = []
     for p in tabela["investidores"]:
@@ -65,20 +64,19 @@ def acontecimentos(tabela, pregao):
                           "ativo": ativo, "valor": custo, "motivo": motivo})
         for o in p["operacoes"]:
             if o["dia_venda"] == pregao.dia:
-                momento = hora(o["barra_venda"], o["quando_venda"]).strftime("%H:%M")
                 lista.append({"ordem": (o["barra_venda"], {"abertura": 0, "stop": 1, "fechamento": 2}[o["quando_venda"]]),
-                              "hora": ("depois das " if o["quando_venda"] == "stop" else "") + momento, "quem": p["nome"],
+                              "hora": hora(o["barra_venda"], o["quando_venda"]).strftime("%H:%M"), "quem": p["nome"],
                               "tipo": "vendeu", "ativo": o["ativo"], "lucro": o["lucro"], "motivo": o["motivo_venda"]})
     lista.sort(key=lambda e: e.pop("ordem"), reverse=True)
     return lista
 
 
-def quadro(tabela, pregao, agora, recarregar):
+def quadro(tabela, pregao, agora, recarregar, mercado):
     """Informações do pregão que o painel mostra."""
     return {"estado": "aberto" if agora < pregao.fecha else "encerrado", "dia": pregao.dia,
             "preco_de": em_brasilia(min(pregao.ultimo_preco, agora)).strftime("%H:%M"),
             "fecha": em_brasilia(pregao.fecha).strftime("%H:%M"), "recarregar": recarregar,
-            "acontecimentos": acontecimentos(tabela, pregao) if pregao.dia in tabela["dias"] else []}
+            "acontecimentos": acontecimentos(tabela, pregao, mercado.horarios[pregao.dia]) if pregao.dia in tabela["dias"] else []}
 
 
 def proxima_abertura(agora):
@@ -90,19 +88,24 @@ def proxima_abertura(agora):
     return abre
 
 
-def fotografar(destino, horas, diarios, pregao, agora, treino=None, recarregar=60):
-    """Calcula o placar deste instante e desenha o painel."""
-    hoje = pregao.dia
-    registro = campeonato.abrir_registro(agora.date(), max(k[0] for k in horas["SPY"] if k[0] < hoje))
-    inicio = min(registro["temporadas"][-1]["inicio"], hoje)
-    if treino is None:
+def fotografar(destino, horas, diarios, pregao, agora, treinos=None, recarregar=60):
+    """Calcula o placar deste instante, em todas as ligas, e desenha o painel."""
+    hoje, ultimo = pregao.dia, max(k[0] for k in horas["SPY"] if k[0] < pregao.dia)
+    inicios = [campeonato.abrir_registro(agora.date(), ultimo, liga.registro, liga.arquivos)["temporadas"][-1]["inicio"]
+               for liga in campeonato.LIGAS]
+    if treinos is None:     # temporadas antigas e treinos não mudam durante o dia
         completo = Mercado({a: {k: b for k, b in v.items() if k[0] < hoje} for a, v in horas.items()}, diarios)
-        treino = campeonato.atualizar(completo, agora.date(), ao_vivo=True)["temporadas"][1:]
-    mercado = mercado_agora(aparar(horas, inicio, hoje), diarios, pregao, agora)
-    tabela = campeonato.atualizar(mercado, agora.date(), ao_vivo=True, treino=dict(treino[-1]))["temporadas"][0]
-    tabela["ao_vivo"] = quadro(tabela, pregao, agora, recarregar)
-    montar({"temporadas": [tabela] + treino}, destino)
-    return tabela, treino
+        treinos = [campeonato.atualizar(completo, agora.date(), ao_vivo=True, liga=liga)["temporadas"][1:]
+                   for liga in campeonato.LIGAS]
+    mercado = mercado_agora(aparar(horas, min(*inicios, hoje), hoje), diarios, pregao, agora)
+    pacotes = []
+    for liga, treino in zip(campeonato.LIGAS, treinos):
+        tabela = campeonato.atualizar(mercado, agora.date(), ao_vivo=True, treino=dict(treino[-1]), liga=liga)["temporadas"][0]
+        if tabela["dias"]:
+            tabela["ao_vivo"] = quadro(tabela, pregao, agora, recarregar, mercado)
+        pacotes.append({"temporadas": [tabela] + treino})
+    montar(campeonato.juntar(pacotes), destino)
+    return [p["temporadas"][0] for p in pacotes], treinos
 
 
 def uma_vez(destino, oficial, sempre=False):
@@ -119,7 +122,8 @@ def uma_vez(destino, oficial, sempre=False):
     agora = agora_em_nova_york()
     if pregao.dia == agora.strftime("%Y-%m-%d") and pregao.abre < agora < pregao.fecha + timedelta(minutes=15):
         horas, diarios = dados.carregar()
-        resumir(fotografar(destino, horas, diarios, pregao, agora, recarregar=300)[0])
+        for tabela in fotografar(destino, horas, diarios, pregao, agora, recarregar=300)[0]:
+            resumir(tabela)
     else:
         oficial(baixar=False)
     return True
@@ -127,7 +131,7 @@ def uma_vez(destino, oficial, sempre=False):
 
 def acompanhar(destino, oficial):
     """Fica ligado até você apertar Ctrl+C. oficial() recalcula o placar depois do fechamento."""
-    horas = diarios = treino = None
+    horas = diarios = treinos = None
     preparado_para = encerrado = None
     while True:
         agora = agora_em_nova_york()
@@ -145,7 +149,7 @@ def acompanhar(destino, oficial):
                 print("Preparando o histórico...", flush=True)
                 dados.baixar_tudo()
                 horas, diarios = dados.carregar()
-                preparado_para, treino = hoje, None
+                preparado_para, treinos = hoje, None
             pregao = dados.baixar_pregao()
             agora = agora_em_nova_york()
             if pregao.dia != hoje:
@@ -161,8 +165,9 @@ def acompanhar(destino, oficial):
                 publicar.enviar(destino, agora=True)
                 encerrado = hoje
                 continue
-            tabela, treino = fotografar(destino, horas, diarios, pregao, agora, treino)
-            resumir(tabela)
+            tabelas, treinos = fotografar(destino, horas, diarios, pregao, agora, treinos)
+            for tabela in tabelas:
+                resumir(tabela)
             publicar.enviar(destino)
         except KeyboardInterrupt:
             raise
@@ -174,10 +179,13 @@ def acompanhar(destino, oficial):
 
 
 def resumir(tabela):
-    vivo = tabela["ao_vivo"]
+    vivo = tabela.get("ao_vivo")
+    if not vivo:
+        print(f"{tabela['titulo']}: começa em {tabela['inicio']}", flush=True)
+        return
     lider = tabela["investidores"][0]
     comprados = sum(bool(p.get("abertas")) for p in tabela["investidores"])
-    print(f"{vivo['preco_de']} de Brasília | líder: {lider['nome']} (US$ {lider['saldo'] / 100:.2f}) | "
+    print(f"{tabela['titulo']}, {vivo['preco_de']} de Brasília | líder: {lider['nome']} (US$ {lider['saldo'] / 100:.2f}) | "
           f"{comprados} investidores com ações | {len(vivo['acontecimentos'])} compras e vendas hoje", flush=True)
 
 
@@ -189,7 +197,7 @@ def ensaiar(destino, passo=15, pausa=2.0, dia=None, ao_comecar=None):
     dia = dia or completos[-1]
     abre = datetime.fromisoformat(dia + " 09:30")
     pregao = dados.Pregao(abre, abre + timedelta(minutes=390), abre, recente.linhas)
-    inicio = (date.fromisoformat(dia) - timedelta(days=date.fromisoformat(dia).weekday() + 21)).isoformat()
+    inicio = (date.fromisoformat(dia) - timedelta(days=date.fromisoformat(dia).weekday() + 14)).isoformat()
     fim = campeonato.fim_da_temporada(date.fromisoformat(inicio)).isoformat()
     horas, diarios = dados.carregar()
     horas = aparar(horas, inicio, dia)
@@ -197,10 +205,11 @@ def ensaiar(destino, passo=15, pausa=2.0, dia=None, ao_comecar=None):
     tabelas = []
     while True:
         pregao.ultimo_preco = agora
-        tabela = campeonato.jogar(mercado_agora(horas, diarios, pregao, agora), inicio, fim)
+        mercado = mercado_agora(horas, diarios, pregao, agora)
+        tabela = campeonato.jogar(mercado, inicio, fim)
         acabou = agora >= limite
         tabela |= {"titulo": "Ensaio", "treino": False, "ensaio": True, "recado": campeonato.recado(tabela),
-                   "regras_mudaram": False, "precos_mudaram": [], "ao_vivo": quadro(tabela, pregao, agora, 0 if acabou else 3)}
+                   "regras_mudaram": False, "precos_mudaram": [], "ao_vivo": quadro(tabela, pregao, agora, 0 if acabou else 3, mercado)}
         montar({"temporadas": [tabela]}, destino)
         resumir(tabela)
         if ao_comecar and not tabelas:

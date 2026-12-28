@@ -53,9 +53,9 @@ class Temporada(unittest.TestCase):
         self.assertEqual((len(r.operacoes), r.abertas[0]["desde"]), (0, "2026-01-06"))
 
     def test_semanas_e_turnos(self):
-        dias = ["2026-12-28", "2026-12-31", "2027-01-04", "2027-02-08"]
-        s = camp.dividir_em_semanas(dias, "2026-12-28")
-        self.assertEqual([(x["numero"], x["ultimo"]) for x in s], [(1, 1), (2, 2), (7, 3)])
+        dias = ["2026-12-29", "2026-12-31", "2027-01-04", "2027-01-25"]
+        s = camp.dividir_em_semanas(dias, "2026-12-29")
+        self.assertEqual([(x["numero"], x["ultimo"]) for x in s], [(1, 1), (2, 2), (5, 3)])
         saldos, retornos = camp._semanal([2500, 2600, 2470, 2717], s)
         self.assertEqual(saldos, [2600, 2470, 2717])
         self.assertAlmostEqual(retornos[1], -0.05)
@@ -67,18 +67,18 @@ class Temporada(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = Path(pasta) / "c.json"
             t = camp.abrir_registro(date(2026, 12, 27), "2026-12-24", arquivo)["temporadas"]
-            self.assertEqual((t[0]["inicio"], t[0]["fim"]), ("2026-12-28", "2027-03-19"))
+            self.assertEqual((t[0]["inicio"], t[0]["fim"]), ("2026-12-28", "2027-02-19"))
             antes = arquivo.read_bytes()
             camp.abrir_registro(date(2027, 2, 1), "2027-01-29", arquivo)
             self.assertEqual(arquivo.read_bytes(), antes)
-            t = camp.abrir_registro(date(2027, 3, 20), "2027-03-19", arquivo)["temporadas"]
-            self.assertEqual([x["inicio"] for x in t], ["2026-12-28", "2027-03-22"])
+            t = camp.abrir_registro(date(2027, 2, 20), "2027-02-19", arquivo)["temporadas"]
+            self.assertEqual([x["inicio"] for x in t], ["2026-12-28", "2027-02-22"])
             json.loads(arquivo.read_text(encoding="utf-8"))
 
     def test_temporada_nunca_comeca_hoje(self):
         with tempfile.TemporaryDirectory() as pasta:
             t = camp.abrir_registro(date(2026, 12, 28), "2026-12-24", Path(pasta) / "c.json")["temporadas"]
-            self.assertEqual(t[0]["inicio"], "2027-01-04")
+            self.assertEqual((t[0]["inicio"], t[0]["fim"]), ("2026-12-29", "2027-02-19"))
 
     def test_avisa_se_o_passado_mudar(self):
         temporada = {"semanas_fechadas": {}}
@@ -89,6 +89,14 @@ class Temporada(unittest.TestCase):
         self.assertEqual((aberta, temporada["semanas_fechadas"]), ([], {}))
         self.assertEqual(camp.conferir_semanas_fechadas(temporada, tabela(2500), date(2027, 1, 2)), [])
         self.assertEqual(len(camp.conferir_semanas_fechadas(temporada, tabela(2510), date(2027, 1, 9))), 1)
+
+    def test_ligas_nao_se_misturam(self):
+        nomes = [c.nome for liga in camp.LIGAS for c in liga.investidores]
+        self.assertEqual(len(nomes), len(set(nomes)))
+        self.assertEqual(len({liga.registro for liga in camp.LIGAS}), len(camp.LIGAS))
+        # Mexer em um novato não pode invalidar a temporada dos veteranos.
+        self.assertNotIn("perfis_novatos.py", camp.VETERANOS.arquivos)
+        self.assertIn("perfis_novatos.py", camp.LIGA_NOVATOS.arquivos)
 
     def test_mudar_as_regras_invalida_a_temporada(self):
         t = {"regras": camp.impressao_digital(), "criterios": list(camp.CRITERIOS)}

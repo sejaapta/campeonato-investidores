@@ -136,8 +136,10 @@ def simular(mercado, perfil, congelar=True, com_humor=False, inicio=None, fim=No
             # 5. O perfil olha a barra que acabou de fechar e decide para a próxima.
             if resultado.congelado_em is None:
                 ordens = perfil.decidir(Visao(mercado, i, j, instante, conta))
+                if conta.disponivel < cfg.ORDEM_MINIMA:
+                    ordens = [o for o in ordens if isinstance(o, Venda)]    # sem dinheiro livre, nem tenta
                 if perfil.fecha_no_dia and j >= ultima - 1:
-                    ordens = [o for o in ordens if isinstance(o, Venda)]    # não abre na última hora
+                    ordens = [o for o in ordens if isinstance(o, Venda)]    # não abre no fim do dia
                 pendentes = ordens
             instante += 1
 

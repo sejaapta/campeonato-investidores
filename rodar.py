@@ -1,7 +1,7 @@
 """Uso:  python rodar.py aovivo       acompanha o pregão de verdade enquanto acontece
       python rodar.py ensaio       repete um pregão recente em velocidade rápida
       python rodar.py campeonato   atualiza o placar oficial (baixa os preços novos)
-      python rodar.py tudo         baixa, testa e simula o histórico completo
+      python rodar.py tudo         baixa, testa e simula os últimos 60 pregões
       python rodar.py baixar | testar | simular"""
 
 import csv
@@ -27,10 +27,12 @@ def _preparar():
 def _rodar_perfil(numero):
     from motor import simular
     from perfis import INVESTIDORES, REFERENCIAS
+    from perfis_novatos import NOVATOS
+    todos = INVESTIDORES + NOVATOS
     from sorte import comparar_com_gemeos
-    perfil = (INVESTIDORES + REFERENCIAS)[numero]()
+    perfil = (todos + REFERENCIAS)[numero]()
     resultado = simular(_mercado, perfil)
-    gemeos = comparar_com_gemeos(_mercado, resultado.operacoes) if numero < len(INVESTIDORES) else None
+    gemeos = comparar_com_gemeos(_mercado, resultado.operacoes) if numero < len(todos) else None
     livre = simular(_mercado, type(perfil)(), congelar=False)
     return resultado, perfil.descricao, gemeos, livre.curva
 
@@ -46,9 +48,11 @@ def simular_tudo():
     from analise import avaliar, resumir, retorno
     from painel import montar
     from perfis import INVESTIDORES, REFERENCIAS
+    from perfis_novatos import NOVATOS
+    todos = INVESTIDORES + NOVATOS
 
     processos = max(1, min(4, (os.cpu_count() or 2) - 1))
-    total = len(INVESTIDORES) + len(REFERENCIAS)
+    total = len(todos) + len(REFERENCIAS)
     lotes = [list(range(i, cfg.CONTAS_ALEATORIAS, 20)) for i in range(20)]
     with ProcessPoolExecutor(processos, initializer=_preparar) as grupo:
         perfis = [grupo.submit(_rodar_perfil, n) for n in range(total)]
@@ -60,13 +64,13 @@ def simular_tudo():
     resumos = [resumir(*b[:3]) for b in brutos]
     for r, b in zip(resumos, brutos):
         r["retorno_sem_trava"] = retorno(b[3])
-    spy = resumos[len(INVESTIDORES)]
+    spy = resumos[len(todos)]
     retornos = [retorno(c) for c in curvas_aleatorias]
-    investidores = [avaliar(r, spy, retornos) for r in resumos[: len(INVESTIDORES)]]
+    investidores = [avaliar(r, spy, retornos) for r in resumos[: len(todos)]]
 
     SAIDA.mkdir(exist_ok=True)
     pacote = {
-        "dias": _mercado.dias, "investidores": investidores, "referencias": resumos[len(INVESTIDORES):],
+        "dias": _mercado.dias, "investidores": investidores, "referencias": resumos[len(todos):],
         "curvas": {b[0].nome: [round(v) for v in b[0].curva] for b in brutos},
         "aleatorio": {
             "contas": len(retornos), "mediana": retornos[len(retornos) // 2],
@@ -110,7 +114,7 @@ def jogar_campeonato(baixar=True):
         dados.baixar_tudo()
     agora = dados.hora_de_nova_york(time.time())
     horas, diarios = dados.carregar()
-    pacote = campeonato.atualizar(Mercado(dados.so_pregoes_encerrados(horas, agora), diarios), agora.date())
+    pacote = campeonato.atualizar_ligas(Mercado(dados.so_pregoes_encerrados(horas, agora), diarios), agora.date())
     SAIDA.mkdir(exist_ok=True)
     montar(pacote, SAIDA / "campeonato.html")
     for t in pacote["temporadas"]:

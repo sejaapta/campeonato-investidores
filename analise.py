@@ -4,8 +4,8 @@ from statistics import mean, stdev
 
 import configuracao as cfg
 
-# Para 8 perfis, com 80% de chance de detectar uma vantagem real (ver o relatório, seção 10).
-Z_OITO_PERFIS = 2.734 + 0.842
+# Para 20 perfis, com 80% de chance de detectar uma vantagem real (ver o relatório, seção 10).
+Z_VINTE_PERFIS = 3.023 + 0.842
 
 
 def retorno(curva, inicio=None):
@@ -29,7 +29,7 @@ def operacoes_necessarias(lucros):
     """Quantas operações seriam precisas para confiar na vantagem observada."""
     if len(lucros) < 2 or mean(lucros) <= 0 or stdev(lucros) == 0:
         return None
-    return round((Z_OITO_PERFIS / (mean(lucros) / stdev(lucros))) ** 2)
+    return round((Z_VINTE_PERFIS / (mean(lucros) / stdev(lucros))) ** 2)
 
 
 def resumir(resultado, descricao, percentil_gemeos=None):

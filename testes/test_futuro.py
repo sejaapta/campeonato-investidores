@@ -6,11 +6,12 @@ import dados
 from mercado import Mercado
 from motor import simular
 from perfis import INVESTIDORES, REFERENCIAS, Aleatorio
+from perfis_novatos import NOVATOS
 
-DIAS, CORTE = 90, 60
+DIAS, CORTE = 30, 20
 
 
-@unittest.skipUnless((dados.PASTA / "SPY_60m.csv").exists(), "rode antes: python rodar.py baixar")
+@unittest.skipUnless((dados.PASTA / "SPY_5m.csv").exists(), "rode antes: python rodar.py baixar")
 class FuturoNaoMudaOPassado(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -25,7 +26,7 @@ class FuturoNaoMudaOPassado(unittest.TestCase):
         cls.corte = corte
 
     def test_nenhum_perfil_ve_o_futuro(self):
-        for classe in INVESTIDORES + REFERENCIAS + [Aleatorio]:
+        for classe in INVESTIDORES + NOVATOS + REFERENCIAS + [Aleatorio]:
             with self.subTest(perfil=classe.nome):
                 a, b = (simular(m, classe(), com_humor=True) for m in (self.normal, self.estragado))
                 self.assertEqual(a.humores[:CORTE], b.humores[:CORTE])
@@ -34,7 +35,7 @@ class FuturoNaoMudaOPassado(unittest.TestCase):
                                  [o for o in b.operacoes if o["dia_venda"] < self.corte])
 
     def test_contas_fecham_com_precos_reais(self):
-        for classe in INVESTIDORES + REFERENCIAS:
+        for classe in INVESTIDORES + NOVATOS + REFERENCIAS:
             with self.subTest(perfil=classe.nome):
                 r = simular(self.normal, classe())
                 self.assertEqual(2500 + sum(o["lucro"] for o in r.operacoes), r.curva[-1])
