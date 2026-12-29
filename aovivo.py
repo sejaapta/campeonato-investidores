@@ -15,6 +15,8 @@ from escritorio import montar
 from mercado import Mercado
 
 INTERVALO = 5 * 60              # segundos entre atualizações
+INTERVALO_NUVEM = 10 * 60       # a página do GitHub aceita cerca de 10 publicações por hora
+ESPERA_MAXIMA = 2 * 60 * 60     # na nuvem, quem chega até 2 horas antes espera a abertura
 FOLGA = timedelta(minutes=1)    # espera o último preço dos 5 minutos chegar antes de decidir
 
 
@@ -109,24 +111,32 @@ def fotografar(destino, horas, diarios, pregao, agora, treinos=None, recarregar=
 
 
 def uma_vez(destino, oficial, sempre=False):
-    """Para a nuvem: atualiza uma vez e termina. Devolve True se o painel mudou.
+    """Para a nuvem: atualiza uma vez. Devolve (o painel mudou?, segundos até a próxima visita).
 
-    Erros aparecem de propósito: a tarefa falha e o GitHub avisa por e-mail.
+    Zero segundos quer dizer que o trabalho do dia acabou.
+    Erros aparecem de propósito: a tarefa tenta de novo e, se não passar, o GitHub avisa por e-mail.
     """
     agora = agora_em_nova_york()
-    if not sempre and (agora.weekday() >= 5 or agora.strftime("%H:%M") < "09:31"):
-        print("Bolsa fechada: nada a fazer.")
-        return False
+    antes = agora.weekday() < 5 and agora.strftime("%H:%M") < "09:31"
+    falta = (proxima_abertura(agora) + timedelta(seconds=90) - agora).total_seconds() if antes else 0
+    espera = int(falta) + 1 if 0 < falta <= ESPERA_MAXIMA else 0
+    if not sempre and (antes or agora.weekday() >= 5):
+        print("Bolsa fechada: " + ("espero a abertura." if espera else "nada a fazer."), flush=True)
+        return False, espera
     dados.baixar_tudo()
     pregao = dados.baixar_pregao()
     agora = agora_em_nova_york()
-    if pregao.dia == agora.strftime("%Y-%m-%d") and pregao.abre < agora < pregao.fecha + timedelta(minutes=15):
+    hoje = agora.strftime("%Y-%m-%d")
+    if pregao.dia == hoje and pregao.abre < agora < pregao.fecha + timedelta(minutes=15):
         horas, diarios = dados.carregar()
         for tabela in fotografar(destino, horas, diarios, pregao, agora, recarregar=300)[0]:
             resumir(tabela)
-    else:
-        oficial(baixar=False)
-    return True
+        return True, INTERVALO_NUVEM
+    if not antes and agora.weekday() < 5 and pregao.dia != hoje and agora.strftime("%H:%M") < "09:50":
+        print("A fonte ainda não mostra o pregão de hoje.", flush=True)
+        return False, 60
+    oficial(baixar=False)
+    return True, espera
 
 
 def acompanhar(destino, oficial):

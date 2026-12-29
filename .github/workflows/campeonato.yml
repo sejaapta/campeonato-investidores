@@ -2,51 +2,39 @@ name: Campeonato
 
 on:
   schedule:
-    # Horários em UTC. Cobre o pregão dos EUA no inverno e no verão;
-    # fora do pregão, o programa percebe e termina em segundos.
-    - cron: "3,13,23,33,43,53 13-21 * * 1-5"
-    - cron: "17 22 * * 1-5"
+    # Horários em UTC. O GitHub chega a atrasar horas, por isso há uma tentativa por hora
+    # desde a madrugada. Só uma fica ligada; as outras terminam em segundos.
+    - cron: "7 5-23 * * 1-5"
   workflow_dispatch:
+    inputs:
+      continuar:
+        description: "Uso interno: assume o lugar da tarefa que está terminando"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
-  pages: write
-
-concurrency:
-  group: campeonato
-  cancel-in-progress: false
+  actions: write      # para ver se já há uma ligada e chamar a próxima
 
 jobs:
   atualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 350
     env:
       GH_TOKEN: ${{ github.token }}
       EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
     steps:
+      - name: Ver se já há uma tarefa ligada
+        id: vez
+        if: ${{ !inputs.continuar }}
+        run: |
+          antes=$(gh run list -R "$GITHUB_REPOSITORY" -w campeonato.yml -s in_progress --json databaseId --jq "[.[] | select(.databaseId < $GITHUB_RUN_ID)] | length")
+          if [ "$antes" -gt 0 ]; then echo "Já há uma tarefa ligada."; echo "ocupado=sim" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v7
+        if: steps.vez.outputs.ocupado != 'sim'
       - name: Conferir as contas
+        if: steps.vez.outputs.ocupado != 'sim'
         run: python3 -m unittest discover -s testes
-      - name: Atualizar o placar
-        id: placar
-        env:
-          COMANDO: ${{ github.event_name == 'workflow_dispatch' && 'nuvem-agora' || 'nuvem' }}
-        run: python3 rodar.py "$COMANDO"
-      - name: Guardar as semanas encerradas
-        if: steps.placar.outputs.mudou == 'sim'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "$EMAIL"
-          git add campeonato*.json
-          git diff --cached --quiet || { git commit -m "Registro do campeonato"; git pull --rebase; git push; }
-      - name: Publicar a página
-        if: steps.placar.outputs.mudou == 'sim'
-        run: |
-          mkdir pagina && cp resultados/campeonato.html pagina/index.html && touch pagina/.nojekyll
-          cd pagina
-          git init -q -b gh-pages
-          git config user.name "github-actions[bot]"
-          git config user.email "$EMAIL"
-          git add -A && git commit -q -m "Painel do campeonato"
-          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" --jq .status
+      - name: Acompanhar o pregão
+        if: steps.vez.outputs.ocupado != 'sim'
+        run: bash .github/plantao.sh "${{ github.event_name == 'workflow_dispatch' && !inputs.continuar && 'nuvem-agora' || 'nuvem' }}"

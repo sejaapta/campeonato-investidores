@@ -150,10 +150,10 @@ if __name__ == "__main__":
     elif comando in ("nuvem", "nuvem-agora"):       # usado pela tarefa automática do GitHub
         import aovivo
         SAIDA.mkdir(exist_ok=True)
-        mudou = aovivo.uma_vez(SAIDA / "campeonato.html", jogar_campeonato, sempre=comando == "nuvem-agora")
+        mudou, espera = aovivo.uma_vez(SAIDA / "campeonato.html", jogar_campeonato, sempre=comando == "nuvem-agora")
         if os.environ.get("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as saida:
-                saida.write(f"mudou={'sim' if mudou else 'nao'}\n")
+                saida.write(f"mudou={'sim' if mudou else 'nao'}\nespera={espera}\n")
     elif comando in ("aovivo", "ensaio"):
         import webbrowser
         import aovivo

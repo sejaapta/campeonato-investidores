@@ -15,9 +15,9 @@ A 1ª versão, com decisões de hora em hora, foi cancelada no fim do primeiro d
 
 ## Na nuvem
 
-Uma tarefa do GitHub (`.github/workflows/campeonato.yml`) roda a cada 10 minutos durante o pregão. O GitHub pode atrasar ou pular execuções. Isso só atrasa a página: a próxima execução recupera tudo o que aconteceu, com os horários e preços certos.
+Uma tarefa do GitHub (`.github/workflows/campeonato.yml`) fica ligada durante todo o pregão e atualiza a página a cada 10 minutos. O GitHub costuma atrasar horas para começar uma tarefa agendada. Por isso há uma tentativa por hora desde a madrugada: a que chega até 2 horas antes espera a abertura, e as outras percebem que já há uma ligada e terminam. Se tudo atrasar, só a página atrasa: a próxima atualização recupera o que aconteceu, com os horários e preços certos.
 
-Para atualizar na hora, abra a aba **Actions**, escolha **Campeonato** e clique em **Run workflow**.
+Se a página parar durante o pregão, abra a aba **Actions**, escolha **Campeonato** e clique em **Run workflow**.
 
 ## No computador (opcional)
 

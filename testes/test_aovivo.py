@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timedelta
+from unittest import mock
 
 from apoio import mercado_de_brinquedo, parado
 import aovivo
@@ -77,6 +78,41 @@ class BarraEmAndamento(unittest.TestCase):
     def test_stop_funciona_no_meio_da_hora(self):
         r = self.rodar([(100.0,) * 4, (100.0, 100.0, 90.0, 92.0)], ("2026-01-07", 1))
         self.assertEqual([o["quando_venda"] for o in r.operacoes], ["stop"])
+
+
+class Plantao(unittest.TestCase):
+    """Na nuvem: quanto esperar até a próxima visita. Zero encerra o dia."""
+
+    def visitar(self, agora, dia_da_fonte="2026-01-07", sempre=False):
+        abre = datetime.fromisoformat(dia_da_fonte + " 09:30")
+        fonte = Pregao(abre, abre + timedelta(minutes=390), abre, {})
+        self.oficial = mock.Mock()
+        with mock.patch.object(aovivo, "agora_em_nova_york", return_value=datetime.fromisoformat(agora)), \
+             mock.patch.object(aovivo.dados, "baixar_tudo"), mock.patch.object(aovivo.dados, "carregar", return_value=({}, {})), \
+             mock.patch.object(aovivo.dados, "baixar_pregao", return_value=fonte), \
+             mock.patch.object(aovivo, "fotografar", return_value=([], [])), mock.patch("builtins.print"):
+            return aovivo.uma_vez("x", self.oficial, sempre)
+
+    def test_espera_a_abertura_so_se_estiver_perto(self):
+        self.assertEqual(self.visitar("2026-01-07 09:00"), (False, 31 * 60 + 31))
+        self.assertEqual(self.visitar("2026-01-07 07:00"), (False, 0))
+        self.assertEqual(self.visitar("2026-01-10 11:00"), (False, 0))       # sábado
+
+    def test_volta_a_cada_10_minutos_ate_o_placar_oficial(self):
+        self.assertEqual(self.visitar("2026-01-07 09:32"), (True, 600))
+        self.assertEqual(self.visitar("2026-01-07 16:14"), (True, 600))
+        self.oficial.assert_not_called()
+        self.assertEqual(self.visitar("2026-01-07 16:15"), (True, 0))
+        self.oficial.assert_called_once()
+
+    def test_fonte_atrasada_e_feriado(self):
+        self.assertEqual(self.visitar("2026-01-07 09:35", "2026-01-06"), (False, 60))
+        self.assertEqual(self.visitar("2026-01-07 09:50", "2026-01-06"), (True, 0))
+
+    def test_pedido_manual_sempre_atualiza(self):
+        self.assertEqual(self.visitar("2026-01-10 11:00", sempre=True), (True, 0))
+        self.oficial.assert_called_once()
+        self.assertEqual(self.visitar("2026-01-07 09:00", "2026-01-06", sempre=True), (True, 31 * 60 + 31))
 
 
 if __name__ == "__main__":
